@@ -157,7 +157,15 @@ def session_detail(request: Request, session_id: UUID, session=Depends(require_s
     events = request.app.state.db.events(session_id=str(session_id), limit=1000)
     if not events:
         raise HTTPException(404, 'Session not found')
-    return render(request, 'session.html', session=session, events=list(reversed(events)),
+    summaries = request.app.state.db.session_summaries(session_id=str(session_id), limit=1)
+    if not summaries:
+        raise HTTPException(404, 'Session not found')
+    events.reverse()
+    return render(request, 'session.html', session=session, events=events,
+                  overview=summaries[0],
+                  commands=[e for e in events if e['kind'] == 'command'],
+                  attempts=[e for e in events if e['kind'] == 'auth_attempt'],
+                  forwarding=[e for e in events if e['kind'] in ('forward_open', 'forward_close')],
                   session_id=session_id, has_forwarding=any(e['kind'] in ('forward_open', 'forward_close') for e in events),
                   page='history')
 

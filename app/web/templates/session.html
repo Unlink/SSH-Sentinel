@@ -1,8 +1,54 @@
-{% from 'ip_address.html' import ip_address %}
 {% extends 'base.html' %}
+{% from 'ip_address.html' import ip_address %}
 {% block title %}Session · SSH Sentinel{% endblock %}
+{% block styles %}<link rel="stylesheet" href="/static/session.css">{% endblock %}
+{% macro timestamp(ts) %}<time datetime="{{ ts }}" title="{{ ts }}">{{ ts[:19]|replace('T', ' ') }}</time>{% endmacro %}
+{% macro fields(data) %}<dl class="session-fields">{% for key, value in data.items() %}<div><dt>{{ key }}</dt><dd><pre>{{ value }}</pre></dd></div>{% endfor %}</dl>{% endmacro %}
 {% block content %}
-<a class="back-link" href="/history">← Back to sessions</a><div class="page-heading"><div><p class="eyebrow">SSH SESSION DETAILS</p><h1 class="session-ip-heading">{{ ip_address(events[0].ip, geoip.lookup(events[0].ip)) }}</h1><p class="muted"><code>{{ session_id }}</code></p></div><div class="exports"><a class="button" href="/export.json?session_id={{ session_id }}">↓ JSON</a><a class="button" href="/export.csv?session_id={{ session_id }}">↓ CSV</a></div></div>
-{% if has_forwarding %}<p class="note">Forwarding was simulated locally. No connection to the requested destination was made. Origin fields are client claims; the session IP identifies the observed peer. Captured samples are capped at 2 KiB per tunnel.</p>{% endif %}
-<section class="panel"><div class="panel-heading"><h2>Session timeline</h2><span class="muted small">Chronological · UTC</span></div><ol class="timeline">{% for event in events %}<li><time>{{ event.ts[:23]|replace('T', ' ') }}</time><div><span class="event-kind">{{ event.kind }}</span>{% if event.kind == 'forward_open' %}<p>Simulated forwarding to <code>{{ event.data.destination_host }}:{{ event.data.destination_port }}</code></p>{% endif %}{% for key, value in event.data.items() %}<div class="detail-field"><span class="muted">{{ key }}</span><pre>{{ value }}</pre></div>{% endfor %}</div></li>{% endfor %}</ol></section>
+<a class="back-link" href="/history">← Back to sessions</a>
+<div class="page-heading session-heading">
+  <div><p class="eyebrow">SSH SESSION</p><h1 class="session-ip-heading">{{ ip_address(overview.ip, geoip.lookup(overview.ip)) }}</h1></div>
+  <div class="exports"><a class="button" href="/export.json?session_id={{ session_id }}">↓ JSON</a><a class="button" href="/export.csv?session_id={{ session_id }}">↓ CSV</a></div>
+</div>
+<div class="session-metrics" aria-label="Session summary">
+  <div class="panel session-metric"><span class="muted small">Outcome</span><strong class="session-outcome">{% if overview.shell_opened %}Shell opened{% elif overview.forwardings %}Forwarding simulated{% elif overview.authenticated %}Authenticated{% else %}No authentication{% endif %}</strong><span class="muted small">{{ 'Closed' if overview.closed else 'No disconnect recorded' }}</span></div>
+  <a class="panel session-metric" href="#commands"><span class="muted small">Commands</span><strong>{{ overview.commands }}</strong><span class="muted small">Recorded shell input</span></a>
+  <a class="panel session-metric" href="#authentication"><span class="muted small">Authentication attempts</span><strong>{{ overview.attempts }}</strong><span class="muted small">Usernames and credentials</span></a>
+  <a class="panel session-metric" href="#forwarding"><span class="muted small">Forwarding tunnels</span><strong>{{ overview.forwardings }}</strong><span class="muted small">Locally simulated</span></a>
+</div>
+{% if overview.event_count > events|length %}<p class="note">Showing the latest 1,000 of {{ overview.event_count }} retained events. Summary counts cover the whole retained session. Exports include all retained events.</p>{% endif %}
+<div class="session-layout">
+  <div class="session-main">
+    <section id="commands" class="panel command-panel">
+      <div class="panel-heading"><div><h2>Commands</h2><p class="muted small">Chronological · UTC · captured input</p></div><span class="session-count">{{ commands|length }} shown</span></div>
+      {% if commands %}<ol class="command-list">{% for event in commands %}<li><div class="command-meta"><span class="command-number">{{ loop.index }}</span>{{ timestamp(event.ts) }}{% if event.data.username %}<code>{{ event.data.username }}</code>{% endif %}</div><pre class="captured-command" tabindex="0">{{ event.data.get('command', '') }}</pre></li>{% endfor %}</ol>
+      {% else %}<div class="empty-state"><span class="empty-symbol">›_</span><h3>{{ 'No commands in the displayed events.' if overview.commands else 'No commands recorded.' }}</h3><p>This connection may have only attempted authentication or forwarding.</p></div>{% endif %}
+    </section>
+    <details id="forwarding" class="panel session-disclosure" {% if forwarding and not commands %}open{% endif %}>
+      <summary><span><strong>Forwarding</strong><small>Virtual tunnels and captured samples</small></span><span class="session-count">{{ overview.forwardings }} tunnels</span></summary>
+      <div class="disclosure-body">
+        {% if has_forwarding %}<p class="muted small">Forwarding was simulated locally. No connection to the requested destination was made. Origin fields are client claims; the session IP identifies the observed peer. Captured samples are capped at 2 KiB per tunnel.</p>{% endif %}
+        {% for event in forwarding %}<details class="session-event"><summary><span><strong>{{ 'Tunnel requested' if event.kind == 'forward_open' else 'Tunnel closed' }}</strong>{% if event.kind == 'forward_open' %}<code class="tunnel-target">{{ event.data.destination_host }}:{{ event.data.destination_port }}</code>{% else %}<small>{{ event.data.received_bytes }} bytes received · {{ event.data.reason }}</small>{% endif %}</span>{{ timestamp(event.ts) }}</summary><div class="event-body">{{ fields(event.data) }}</div></details>
+        {% else %}<p class="muted small">No forwarding events in the displayed history.</p>{% endfor %}
+      </div>
+    </details>
+  </div>
+  <aside class="session-sidebar" aria-label="Connection and authentication">
+    <section class="panel session-facts"><div class="panel-heading"><h2>Connection</h2></div><dl>
+      <div><dt>Latest username</dt><dd><code>{{ overview.username or '—' }}</code></dd></div>
+      <div><dt>First seen · UTC</dt><dd>{{ timestamp(overview.first_seen) }}</dd></div>
+      <div><dt>Last seen · UTC</dt><dd>{{ timestamp(overview.last_seen) }}</dd></div>
+      <div><dt>Retained events</dt><dd>{{ overview.event_count }}</dd></div>
+    </dl><details class="session-identifier"><summary>Session ID</summary><code>{{ session_id }}</code></details></section>
+    <details id="authentication" class="panel session-disclosure">
+      <summary><span><strong>Authentication</strong><small>Credentials and login results</small></span><span class="session-count">{{ overview.attempts }}</span></summary>
+      <div class="disclosure-body">{% for event in attempts %}<article class="auth-attempt"><div class="auth-attempt-heading"><code>{{ event.data.username or 'Unknown username' }}</code><span class="event-kind">{% if event.data.accepted == true %}Accepted{% elif event.data.accepted == false %}Rejected{% else %}Not recorded{% endif %}</span></div><p class="muted small">{{ timestamp(event.ts) }}</p>{% if 'password' in event.data %}<details class="credential"><summary>Show password</summary><pre>{{ event.data.password }}</pre></details>{% else %}<p class="muted small">No password captured.</p>{% endif %}</article>{% else %}<p class="muted small">No authentication attempts in the displayed history.</p>{% endfor %}</div>
+    </details>
+    <a class="button timeline-link" href="#timeline">View technical timeline ↓</a>
+  </aside>
+</div>
+<details id="timeline" class="panel session-disclosure session-technical">
+  <summary><span><strong>Session timeline</strong><small>All event types · chronological · UTC</small></span><span class="session-count">{{ events|length }} events shown</span></summary>
+  <ol class="timeline">{% for event in events %}<li>{{ timestamp(event.ts) }}<div><span class="event-kind">{{ event.kind|replace('_', ' ') }}</span><details class="raw-event"><summary>Raw event fields</summary>{{ fields(event.data) }}</details></div></li>{% endfor %}</ol>
+</details>
 {% endblock %}

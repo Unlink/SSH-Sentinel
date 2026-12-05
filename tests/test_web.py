@@ -225,7 +225,7 @@ def seed_session_events(app, settings, kinds, session_id=None, **data):
     from uuid import uuid4
     from datetime import datetime, timedelta, timezone
     session_id = session_id or str(uuid4())
-    start = datetime.now(timezone.utc) - timedelta(minutes=1)
+    start = datetime.now(timezone.utc) - timedelta(seconds=max(60, len(kinds)))
     rows = []
     for index, kind in enumerate(kinds):
         row = event(kind, **data)
@@ -312,6 +312,45 @@ def test_virtual_forwarding_is_imported_grouped_and_escaped(web):
     assert sid in client.get('/history',params={'kind':'forward_open'}).text
     exported = client.get('/export.json',params={'session_id':sid}).json()
     assert len(exported) == 5 and any(e['kind']=='forward_close' for e in exported)
+
+
+def test_session_detail_prioritizes_commands_and_collapses_technical_fields(web):
+    client, app, settings = web
+    sid = seed_session_events(app, settings,
+        ['connection', 'auth_attempt', 'shell_start', 'command', 'disconnect'],
+        username='root', password='synthetic-password', accepted=True, command="echo '<script>probe</script>'")
+    login(client)
+    page = client.get('/sessions/'+sid).text
+    commands = re.search(r'<section id="commands".*?</section>', page, re.S).group(0)
+    assert 'echo &#39;&lt;script&gt;probe&lt;/script&gt;&#39;' in commands
+    assert 'synthetic-password' not in commands
+    assert 'Shell opened' in page and 'Closed' in page
+    assert 'First seen' in page and 'Last seen' in page
+    assert '<details id="authentication"' in page and '<summary>Show password</summary>' in page
+    technical = re.search(r'<details id="timeline"[^>]*>', page).group(0)
+    assert 'open' not in technical
+    assert 'Raw event fields' in page and 'synthetic-password' in page
+    assert f'/export.json?session_id={sid}' in page
+
+
+def test_session_detail_explains_empty_commands_and_missing_disconnect(web):
+    client, app, settings = web
+    sid = seed_session_events(app, settings, ['connection'])
+    login(client)
+    page = client.get('/sessions/'+sid).text
+    assert 'No commands recorded.' in page
+    assert 'No disconnect recorded' in page and 'No authentication' in page
+
+
+def test_session_detail_marks_event_limit_and_uses_whole_session_summary(web):
+    client, app, settings = web
+    sid = seed_session_events(app, settings, ['auth_attempt'] + ['command'] * 1001,
+                              username='original-user', accepted=True, command='echo synthetic')
+    login(client)
+    page = client.get('/sessions/'+sid).text
+    assert 'Showing the latest 1,000 of 1002 retained events' in page
+    assert '1001' in page and 'original-user' in page
+    assert 'Exports include all retained events' in page
 
 
 def test_geoip_flags_and_asn_on_all_ip_views_without_changing_export(web):
