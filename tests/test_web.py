@@ -378,6 +378,25 @@ def test_source_reports_are_in_session_detail_and_dashboard(web):
     assert report['returning_ips'] == 1 and report['additional_connections'] == 1
 
 
+def test_behavior_reports_are_authenticated_scoped_and_escaped(web):
+    client, app, settings = web
+    hostile = '<script>behavior_probe</script>'
+    sid = seed_session_events(app, settings, ['connection','auth_attempt','command','command','forward_open'],
+                              accepted=True, username='root', command=hostile,
+                              destination_host=hostile, destination_port=443)
+    assert client.get('/reports', follow_redirects=False).status_code == 303
+    login(client)
+    page = client.get('/reports?days=7&ip=192.0.2.1')
+    assert page.status_code == 200
+    assert 'Post-login behavior' in page.text and 'Forwarding targets' in page.text
+    assert 'Repeated command sequences' in page.text
+    assert hostile not in page.text and '&lt;script&gt;behavior_probe&lt;/script&gt;' in page.text
+    assert client.get('/reports?ip=invalid').status_code == 400
+    assert client.get('/reports?ip=192.0.2.99').status_code == 200
+    assert '/reports?' in client.get('/sessions/'+sid).text
+    assert 'Behavior reports' in client.get('/').text
+
+
 def test_geoip_flags_and_asn_on_all_ip_views_without_changing_export(web):
     from types import SimpleNamespace
     client,app,settings=web

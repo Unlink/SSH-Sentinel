@@ -1,0 +1,25 @@
+{% extends 'base.html' %}
+{% from 'ip_address.html' import ip_address %}
+{% block title %}Behavior reports · SSH Sentinel{% endblock %}
+{% block styles %}<link rel="stylesheet" href="/static/reports.css">{% endblock %}
+{% block content %}
+<div class="page-heading"><div><p class="eyebrow">BEHAVIOR ANALYSIS</p><h1>How clients use the honeypot.</h1><p class="muted">Post-login activity, requested destinations, and repeated command patterns.</p></div></div>
+<div class="report-toolbar"><span class="muted small">On-demand report · UTC · retained events in this range</span><div class="segments" aria-label="Report time range">{% for days,label in [(1,'24 hours'),(7,'7 days'),(30,'30 days')] %}<a href="{{ request.url.include_query_params(days=days) }}" {% if report.days == days %}aria-current="true"{% endif %}>{{ label }}</a>{% endfor %}</div></div>
+<form class="filters panel" action="/reports" method="get"><input type="hidden" name="days" value="{{ report.days }}"><label>Source IP<input name="ip" value="{{ report.ip }}" maxlength="64" placeholder="All observed source IPs"></label><button class="primary" type="submit">Apply scope →</button><a class="quiet" href="/reports?days={{ report.days }}">All IPs</a></form>
+{% if report.ip %}<p class="report-scope">{{ ip_address(report.ip,geoip.lookup(report.ip)) }}</p>{% endif %}
+<div class="report-panels">
+  <section class="panel"><div class="panel-heading"><div><h2>Post-login behavior</h2><p class="muted small">{{ report.post_login.total }} sessions with accepted-login or shell/tunnel evidence</p></div></div><div class="auth-report">
+    {% for key,label in [('idle','No commands or tunnels'),('commands_only','Commands only'),('forwarding_only','Forwarding only'),('both','Commands and forwarding')] %}<div class="auth-report-row"><label for="behavior-{{ key }}">{{ label }}</label><strong>{{ report.post_login[key] }}</strong><meter id="behavior-{{ key }}" min="0" max="{{ report.post_login.total or 1 }}" value="{{ report.post_login[key] }}">{{ report.post_login[key] }} of {{ report.post_login.total }}</meter></div>{% endfor %}
+    <p class="muted small">Each session belongs to one category. {{ report.post_login.no_evidence }} sessions without retained login/activity evidence are excluded. Observations may be partial because of retention or this time window.</p>
+  </div></section>
+  <section class="panel"><div class="panel-heading"><div><h2>Forwarding targets</h2><p class="muted small">{{ report.targets.requests }} virtual tunnel requests · TOP 10 destinations</p></div></div>
+    {% if report.targets.top %}<div class="table-scroll"><table><thead><tr><th>Requested host</th><th>Port</th><th>Requests</th></tr></thead><tbody>{% for target in report.targets.top %}<tr><td class="target-host"><code title="{{ target.host }}">{{ target.host[:160] }}{{ '…' if target.host|length > 160 else '' }}</code></td><td>{{ target.port }}</td><td>{{ target.requests }}</td></tr>{% endfor %}</tbody></table></div>{% else %}<div class="empty-state"><h3>No complete targets in this range.</h3></div>{% endif %}
+    <p class="report-caption muted small">{{ report.targets.unknown }} requests have missing/invalid destination metadata. Targets are client requests; no outbound connection or DNS lookup was made. Host previews show up to 160 characters.</p>
+  </section>
+</div>
+<section class="panel"><div class="panel-heading"><div><h2>Repeated command sequences</h2><p class="muted small">Same ordered, normalized input in at least two sessions · TOP 10 patterns</p></div></div>
+  <p class="report-caption muted small">Only <code>check_&lt;32 hex digits&gt;</code> markers are replaced by <code>check_&lt;id&gt;</code>. All other text, arguments and order are preserved. Matching input suggests similar tooling; it does not establish a shared operator.</p>
+  {% for group in report.sequences.top %}<article class="sequence-group"><div class="report-chart-heading"><h3>{{ group.sessions }} sessions · {{ group.source_ips }} source IPs · {{ group.steps }} commands</h3><a class="button" href="/sessions/{{ group.example_session }}">Example session ↗</a></div><ol class="sequence-preview">{% for command in group.preview %}<li><pre>{{ command }}</pre></li>{% endfor %}</ol><p class="muted small">Preview: up to 12 steps, 256 characters per step. Open the example for original captured input.</p></article>{% else %}<div class="empty-state"><h3>No repeated sequences in this range.</h3><p>Try a longer period or all source IPs.</p></div>{% endfor %}
+  <p class="report-caption muted small">{{ report.sequences.considered }} sessions with retained text commands considered. Sequences use commands in this range and may be partial. {{ report.sequences.too_short }} sequences have fewer than 2 steps; {{ report.sequences.too_long }} exceed the 512-step analysis limit and are excluded in full, never matched by a truncated prefix. Original events remain in session details and exports.</p>
+</section>
+{% endblock %}

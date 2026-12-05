@@ -6,6 +6,8 @@ from contextlib import contextmanager
 from pathlib import Path
 
 from app.web.statistics import initialize_statistics, statistics_hash
+from app.web.behavior_statistics import (initialize_behavior_statistics, command_family,
+                                         forwarding_target, SequenceKey)
 
 
 class Database:
@@ -51,6 +53,7 @@ class Database:
                 END;
             ''')
             initialize_statistics(conn)
+            initialize_behavior_statistics(conn)
 
     @contextmanager
     def connect(self):
@@ -58,6 +61,9 @@ class Database:
         os.chmod(self.path, 0o600)
         conn.row_factory = sqlite3.Row
         conn.create_function('sentinel_statistics_hash', 1, statistics_hash, deterministic=True)
+        conn.create_function('sentinel_command_family', 1, command_family, deterministic=True)
+        conn.create_function('sentinel_forwarding_target', 1, forwarding_target, deterministic=True)
+        conn.create_aggregate('sentinel_sequence_key', 1, SequenceKey)
         page_size = conn.execute('PRAGMA page_size').fetchone()[0]
         conn.execute(f'PRAGMA max_page_count={self.max_bytes // page_size}')
         conn.execute('PRAGMA journal_size_limit=8388608')
@@ -89,8 +95,9 @@ class Database:
 
     def events(self, *, ip='', username='', kind='', session_id='', since='', limit=100, offset=0):
         where, params = self.filters(ip, username, kind, session_id, since)
+        order = 'ts DESC, rowid DESC' if session_id else 'ts DESC, id DESC'
         with self.connect() as conn:
-            rows = conn.execute('SELECT * FROM events' + where + ' ORDER BY ts DESC, id DESC LIMIT ? OFFSET ?',
+            rows = conn.execute('SELECT * FROM events' + where + f' ORDER BY {order} LIMIT ? OFFSET ?',
                                 [*params, min(max(limit, 1), 1000), max(0, offset)]).fetchall()
         return [self.decode(row) for row in rows]
 

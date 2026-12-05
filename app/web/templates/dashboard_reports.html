@@ -1,3 +1,4 @@
+<div class="toolbar"><span class="muted small">Explore observed client behavior</span><a class="button" href="/reports?days={{ days }}">Behavior reports ↗</a></div>
 <div class="report-panels">
   <section class="panel"><div class="panel-heading"><div><h2>Returning sources</h2><p class="muted small">2+ recorded connections from the same IP in this range</p></div></div><div class="return-summary"><strong>{{ stats.returning_ips }}</strong><span>returning IPs · {{ stats.additional_connections }} connections after the first per IP</span></div>
     <ol class="ranking">{% for item in stats.returning_sources %}<li><span class="rank">{{ loop.index }}</span><a class="report-source-link" href="/history?ip={{ item.label|urlencode }}">{{ ip_address(item.label,geoip.lookup(item.label)) }}</a><strong>{{ item.count }}</strong></li>{% else %}<li class="empty">No repeat connections in this range.</li>{% endfor %}</ol>

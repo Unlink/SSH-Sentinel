@@ -3,6 +3,7 @@ import asyncio
 import csv
 import hashlib
 import hmac
+import ipaddress
 import io
 import json
 import secrets
@@ -17,6 +18,7 @@ from fastapi.templating import Jinja2Templates
 
 from app.web.analytics import summary
 from app.web.reports import source_activity
+from app.web.behavior_reports import behavior_report
 from app.web.world_map import map_view
 from app.web.auth import attempt_login, current_session
 
@@ -120,6 +122,20 @@ def dashboard(request: Request, days: int = 1, session=Depends(require_session))
 @router.get('/api/stats')
 def stats(request: Request, days: int = 1, session=Depends(require_session)):
     return summary(request.app.state.db, days)
+
+
+@router.get('/reports', response_class=HTMLResponse)
+def analytical_reports(request: Request, days: int = 7, ip: str = '', session=Depends(require_session)):
+    if len(ip) > 64:
+        raise HTTPException(400, 'Source IP is too long')
+    ip = ip.strip()
+    if ip:
+        try:
+            ipaddress.ip_address(ip)
+        except ValueError:
+            raise HTTPException(400, 'Enter a valid source IP') from None
+    return render(request, 'behavior_reports.html', session=session, page='reports',
+                  report=behavior_report(request.app.state.db, days=days, ip=ip))
 
 
 def filters(request):
