@@ -5,6 +5,8 @@ import sqlite3
 from contextlib import contextmanager
 from pathlib import Path
 
+from app.web.statistics import initialize_statistics, statistics_hash
+
 
 class Database:
     def __init__(self, path, max_bytes=256 * 1024**2):
@@ -47,12 +49,14 @@ class Database:
                     UPDATE event_usage SET bytes=bytes+length(new.data)-length(old.data) WHERE singleton=1;
                 END;
             ''')
+            initialize_statistics(conn)
 
     @contextmanager
     def connect(self):
         conn = sqlite3.connect(self.path, timeout=10)
         os.chmod(self.path, 0o600)
         conn.row_factory = sqlite3.Row
+        conn.create_function('sentinel_statistics_hash', 1, statistics_hash, deterministic=True)
         page_size = conn.execute('PRAGMA page_size').fetchone()[0]
         conn.execute(f'PRAGMA max_page_count={self.max_bytes // page_size}')
         conn.execute('PRAGMA journal_size_limit=8388608')

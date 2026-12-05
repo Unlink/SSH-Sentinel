@@ -44,6 +44,10 @@ IP enrichment runs only in the dashboard against an immutable, read-only SQLite 
 
 The country activity map uses a locally bundled, SHA-pinned Natural Earth geometry asset and the existing offline country database. It sends no IPs or map requests to external services. Country aggregation groups retained in-window connection events by IP, then performs country-only lookups using one read-only connection; it does not open one database connection per IP or resolve ASNs unnecessarily. Shape paths and CSS classes are generated from trusted local assets; country labels/titles remain HTML-escaped. Country totals describe observed connection origins, not confirmed attacker identity or intent.
 
+## Normalized dashboard statistics
+
+Normalized dashboard statistics retain command/username labels in the same private database as raw events. Transactional triggers remove unused hourly counts and dictionary entries when their last retained events are removed. A SHA-256 digest is only a compact lookup key: full SQLite values determine equality, so digest collisions do not merge distinct inputs. Text crosses the hashing boundary as bytes to handle escaped unpaired Unicode surrogates without blocking ingestion; statistical labels display invalid UTF-8 with replacement characters, while raw event JSON/exports keep the original escaped value. The sensor, event protocol, authentication and export boundaries are unchanged.
+
 ## Echo simulation and command exports
 
 Echo-only semicolon sequences are parsed as bounded strings (at most 32 segments and 4096 input characters, in addition to SSH transport limits). Quoting is validated before any output; expansion, pipes, redirection and mixed-command sequences are rejected. No process, filesystem operation or network call is introduced. Other simulated commands retain their existing behavior. Command-only exports reuse authenticated streaming exports and CSV formula protection; they include all retained command events, not authentication events. Command text can itself contain sensitive data.
