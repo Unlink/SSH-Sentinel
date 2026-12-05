@@ -63,6 +63,7 @@ services:
       SENTINEL_MAX_EVENT_STORAGE_BYTES: "${MAX_EVENT_STORAGE_BYTES:-67108864}"
       SENTINEL_MAX_DB_BYTES: "${MAX_DB_BYTES:-268435456}"
       SENTINEL_MAX_SPOOL_FILES: "${MAX_SPOOL_FILES:-4096}"
+      SQLITE_TMPDIR: /data
     volumes:
       - events:/events:ro
       - dashboard-data:/data

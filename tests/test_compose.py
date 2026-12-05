@@ -32,3 +32,11 @@ def test_compose_starts_with_safe_defaults_without_env_file(tmp_path):
         assert services[role]['ports'][0]['published'] == port
         assert not services[role].get('env_file')
     assert services['sensor']['environment']['SENTINEL_LOG_PASSWORDS'] == 'true'
+    assert services['web']['environment']['SQLITE_TMPDIR'] == '/data'
+
+
+def test_web_image_uses_data_volume_for_sqlite_sort_files():
+    root = Path(__file__).resolve().parents[1]
+    dockerfile = (root / 'docker' / 'Dockerfile.web').read_text()
+    runtime = dockerfile.split('FROM ')[-1]
+    assert 'SQLITE_TMPDIR=/data' in runtime

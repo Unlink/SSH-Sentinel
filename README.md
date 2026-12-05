@@ -180,6 +180,16 @@ Import uses UUID deduplication and transactional file positions. Invalid lines a
 
 SQLite has an event-count quota, a data budget, and a safety limit for the main file. The oldest events are deleted when the budget is exceeded. WAL, index overhead, and backups need additional space; the main-file limit is not a quota for the entire filesystem. Below 64 MiB free space, import pauses and health reports an error. Export reads 100 records at a time and releases its SQLite transaction between batches, so a slow HTTP client does not hold a long-lived WAL snapshot. Concurrent retention may cause an export to omit records deleted in the meantime. Retention does not guarantee forensic erasure from SSDs/backups. Older databases larger than a new limit do not immediately shrink physically; monitor their actual size and free space during recovery or migration.
 
+SQLite also needs temporary disk space for grouping and sorting large dashboards and session lists. The web image and Compose set `SQLITE_TMPDIR=/data` so those files use the private dashboard volume, rather than the 16 MiB `/tmp` tmpfs. Temporary work files need additional free space beyond the configured event/main-database quotas and are removed by SQLite when the operation/connection ends. Do not use memory-only temporary storage as a workaround: it can exceed the web container's memory limit.
+
+If the dashboard reports `sqlite3.OperationalError: database or disk is full` during a SELECT, a full temporary filesystem is one possible cause; the message alone does not establish that the database volume is full. For an existing deployment, add the following under **web.environment** and recreate only the web service (in Portainer, update/redeploy the existing stack without removing its volumes). This also works with older web images:
+
+```yaml
+SQLITE_TMPDIR: /data
+```
+
+If it still fails, inspect free space and inodes on the filesystem backing `/data`, other container logs, and the effective storage limits. Free unrelated disk space or expand the underlying storage; increasing SQLite quotas does not add physical disk space. Preserve the existing volumes and administrator account.
+
 Before updating, make a backup, obtain the new source version, and run:
 
 ```bash
