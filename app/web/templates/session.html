@@ -1,7 +1,8 @@
 {% extends 'base.html' %}
 {% from 'ip_address.html' import ip_address %}
 {% block title %}Session · SSH Sentinel{% endblock %}
-{% block styles %}<link rel="stylesheet" href="/static/session.css">{% endblock %}
+{% block styles %}<link rel="stylesheet" href="/static/session.css"><link rel="stylesheet" href="/static/reports.css">{% endblock %}
+{% block scripts %}<script src="/static/vendor/chart.umd.js" defer></script><script src="/static/source-activity.js" defer></script>{% endblock %}
 {% macro timestamp(ts) %}<time datetime="{{ ts }}" title="{{ ts }}">{{ ts[:19]|replace('T', ' ') }}</time>{% endmacro %}
 {% macro fields(data) %}<dl class="session-fields">{% for key, value in data.items() %}<div><dt>{{ key }}</dt><dd><pre>{{ value }}</pre></dd></div>{% endfor %}</dl>{% endmacro %}
 {% block content %}
@@ -44,9 +45,11 @@
       <summary><span><strong>Authentication</strong><small>Credentials and login results</small></span><span class="session-count">{{ overview.attempts }}</span></summary>
       <div class="disclosure-body">{% for event in attempts %}<article class="auth-attempt"><div class="auth-attempt-heading"><code>{{ event.data.username or 'Unknown username' }}</code><span class="event-kind">{% if event.data.accepted == true %}Accepted{% elif event.data.accepted == false %}Rejected{% else %}Not recorded{% endif %}</span></div><p class="muted small">{{ timestamp(event.ts) }}</p>{% if 'password' in event.data %}<details class="credential"><summary>Show password</summary><pre>{{ event.data.password }}</pre></details>{% else %}<p class="muted small">No password captured.</p>{% endif %}</article>{% else %}<p class="muted small">No authentication attempts in the displayed history.</p>{% endfor %}</div>
     </details>
+    <a class="button timeline-link" href="#source-context">{{ source_report.sessions }} other sessions from this IP ↓</a>
     <a class="button timeline-link" href="#timeline">View technical timeline ↓</a>
   </aside>
 </div>
+{% include 'source_report.html' %}
 <details id="timeline" class="panel session-disclosure session-technical">
   <summary><span><strong>Session timeline</strong><small>All event types · chronological · UTC</small></span><span class="session-count">{{ events|length }} events shown</span></summary>
   <ol class="timeline">{% for event in events %}<li>{{ timestamp(event.ts) }}<div><span class="event-kind">{{ event.kind|replace('_', ' ') }}</span><details class="raw-event"><summary>Raw event fields</summary>{{ fields(event.data) }}</details></div></li>{% endfor %}</ol>

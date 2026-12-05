@@ -353,6 +353,31 @@ def test_session_detail_marks_event_limit_and_uses_whole_session_summary(web):
     assert 'Exports include all retained events' in page
 
 
+def test_source_reports_are_in_session_detail_and_dashboard(web):
+    client, app, settings = web
+    selected = seed_session_events(app, settings, ['connection', 'auth_attempt', 'command'],
+                                   accepted=True, username='root', command='selected-private-input')
+    related = seed_session_events(app, settings, ['connection', 'auth_attempt', 'command', 'forward_open'],
+                                  accepted=False, username='scanner', command='related-private-input')
+    assert client.get('/sessions/'+selected, follow_redirects=False).status_code == 303
+    login(client)
+    page = client.get('/sessions/'+selected+'?days=1').text
+    context = page.split('id="source-context"', 1)[1].split('id="timeline"', 1)[0]
+    assert 'Other activity from this IP' in context and 'Selected session excluded' in context
+    assert f'href="/sessions/{related}"' in context
+    assert f'href="/sessions/{selected}"' not in context
+    assert 'selected-private-input' not in context and 'related-private-input' not in context
+    encoded = re.search(r'<script id="source-activity-data" type="application/json">(.*?)</script>', context, re.S).group(1)
+    points = json.loads(encoded)
+    assert len(points) == 24 and sum(point['attempts'] for point in points) == 1
+    assert sum(point['commands'] for point in points) == 1
+    assert 'All sessions from this IP' in page
+    dashboard = client.get('/').text
+    assert 'Returning sources' in dashboard and 'Authentication outcomes' in dashboard
+    report = client.get('/api/stats?days=1').json()
+    assert report['returning_ips'] == 1 and report['additional_connections'] == 1
+
+
 def test_geoip_flags_and_asn_on_all_ip_views_without_changing_export(web):
     from types import SimpleNamespace
     client,app,settings=web

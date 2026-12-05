@@ -46,6 +46,8 @@ The country activity map uses a locally bundled, SHA-pinned Natural Earth geomet
 
 ## Normalized dashboard statistics
 
+Source-context reports use the observed session IP, never client-claimed forwarding origins. They exclude the selected session, parameterize source/session filters, read one database snapshot, return at most ten related sessions and fixed-size UTC chart buckets, and do not include captured commands/passwords in their JSON chart data. The source index keeps session grouping ordered without an unbounded sort of captured payloads. Charts use the existing locally bundled Chart.js asset; counts/time labels are serialized with Jinja's JSON escaping. Reports remain behind dashboard authentication and perform no external IP lookups.
+
 Normalized dashboard statistics retain command/username labels in the same private database as raw events. Transactional triggers remove unused hourly counts and dictionary entries when their last retained events are removed. A SHA-256 digest is only a compact lookup key: full SQLite values determine equality, so digest collisions do not merge distinct inputs. Text crosses the hashing boundary as bytes to handle escaped unpaired Unicode surrogates without blocking ingestion; statistical labels display invalid UTF-8 with replacement characters, while raw event JSON/exports keep the original escaped value. The sensor, event protocol, authentication and export boundaries are unchanged.
 
 ## Echo simulation and command exports

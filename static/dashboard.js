@@ -12,7 +12,9 @@ document.addEventListener('DOMContentLoaded', () => {
       const labels = stats.activity.map(row => row.time.replace('T', ' ') + (canvas.dataset.days === '1' ? ':00' : ''));
       const sets = [
         {label: 'Connections', data: stats.activity.map(row => row.connections), borderColor: '#73e2ba', backgroundColor: '#73e2ba16', fill: true, tension: .25, pointRadius: 2},
-        {label: 'Attempts', data: stats.activity.map(row => row.attempts), borderColor: '#d8af70', backgroundColor: 'transparent', tension: .25, pointRadius: 2}
+        {label: 'Attempts', data: stats.activity.map(row => row.attempts), borderColor: '#d8af70', backgroundColor: 'transparent', tension: .25, pointRadius: 2},
+        {label: 'Commands', data: stats.activity.map(row => row.commands), borderColor: '#80b8eb', backgroundColor: 'transparent', tension: .25, pointRadius: 2},
+        {label: 'Virtual tunnels', data: stats.activity.map(row => row.forwardings), borderColor: '#ba9ae7', backgroundColor: 'transparent', tension: .25, pointRadius: 2}
       ];
       if (chart) {
         chart.data.labels = labels;
@@ -21,7 +23,7 @@ document.addEventListener('DOMContentLoaded', () => {
       } else {
         chart = new Chart(canvas, {type: 'line', data: {labels, datasets: sets}, options: {
           responsive: true, maintainAspectRatio: false, animation: false,
-          plugins: {legend: {display: false}}, interaction: {intersect: false, mode: 'index'},
+          plugins: {legend: {labels: {color: '#91a398', boxWidth: 12, font: {size: 11}}}}, interaction: {intersect: false, mode: 'index'},
           scales: {x: {grid: {color: '#ffffff07'}, ticks: {color: '#87978f', maxTicksLimit: 8}},
                    y: {beginAtZero: true, grid: {color: '#ffffff09'}, ticks: {color: '#87978f', precision: 0}}}
         }});

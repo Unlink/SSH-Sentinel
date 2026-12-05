@@ -1,5 +1,6 @@
 {% from 'ip_address.html' import ip_address %}
 {% extends 'base.html' %}
+{% block styles %}<link rel="stylesheet" href="/static/reports.css">{% endblock %}
 {% block scripts %}<script src="/static/vendor/chart.umd.js" defer></script><script src="/static/dashboard.js" defer></script>{% endblock %}
 {% block content %}
 <div class="page-heading"><div><p class="eyebrow">ACTIVITY OVERVIEW</p><h1>See what your honeypot caught.</h1><p class="muted">Connections, sign-in attempts, and simulated sessions in one place.</p></div><a class="button" href="/history">All sessions ↗</a></div>
@@ -12,6 +13,7 @@
   </div>
   <div class="note"><span class="tag">{{ stats.unauthenticated }}</span> closed connections without authentication. A connection alone does not confirm an attack; incomplete SYN scans are not recorded.</div>
   {% include 'country_map.html' %}
+  {% include 'dashboard_reports.html' %}
   <div class="rankings">
   {% for key, title, subtitle in [('top_ips','Most active IPs','By accepted connections'), ('top_users','Usernames','By authentication attempts'), ('top_commands','Top commands','Input to the simulated shell')] %}
   <article class="panel"><div class="panel-heading"><div><h2>{{ title }}</h2><p class="muted small">{{ subtitle }}</p></div><span class="muted small">TOP 10</span></div>
@@ -19,5 +21,5 @@
   {% endfor %}
   </div>
 </section>
-<section class="panel chart-panel"><div class="panel-heading"><div><h2>Activity over time</h2><p class="muted small">Connections and authentication attempts · UTC</p></div><span class="chart-legend"><i></i> Connections <i class="amber"></i> Attempts</span></div><div class="chart-wrap"><canvas id="activity-chart" data-days="{{ days }}" aria-label="SSH activity chart" role="img"></canvas></div><p id="chart-status" class="muted small" aria-live="polite"></p></section>
+<section class="panel chart-panel"><div class="panel-heading"><div><h2>Activity over time</h2><p class="muted small">Connections, sign-in attempts, commands and virtual tunnel requests · UTC</p></div></div><div class="chart-wrap"><canvas id="activity-chart" data-days="{{ days }}" aria-label="SSH activity chart" role="img"></canvas></div><p id="chart-status" class="muted small" aria-live="polite"></p></section>
 {% endblock %}

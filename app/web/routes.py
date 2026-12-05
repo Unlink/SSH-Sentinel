@@ -16,6 +16,7 @@ from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse,
 from fastapi.templating import Jinja2Templates
 
 from app.web.analytics import summary
+from app.web.reports import source_activity
 from app.web.world_map import map_view
 from app.web.auth import attempt_login, current_session
 
@@ -153,7 +154,7 @@ def events(request: Request, page: int = 1, session=Depends(require_session)):
 
 
 @router.get('/sessions/{session_id}', response_class=HTMLResponse)
-def session_detail(request: Request, session_id: UUID, session=Depends(require_session)):
+def session_detail(request: Request, session_id: UUID, days: int = 7, session=Depends(require_session)):
     events = request.app.state.db.events(session_id=str(session_id), limit=1000)
     if not events:
         raise HTTPException(404, 'Session not found')
@@ -163,6 +164,7 @@ def session_detail(request: Request, session_id: UUID, session=Depends(require_s
     events.reverse()
     return render(request, 'session.html', session=session, events=events,
                   overview=summaries[0],
+                  source_report=source_activity(request.app.state.db, summaries[0]['ip'], str(session_id), days),
                   commands=[e for e in events if e['kind'] == 'command'],
                   attempts=[e for e in events if e['kind'] == 'auth_attempt'],
                   forwarding=[e for e in events if e['kind'] in ('forward_open', 'forward_close')],

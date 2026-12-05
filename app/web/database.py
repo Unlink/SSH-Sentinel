@@ -25,6 +25,7 @@ class Database:
                 CREATE INDEX IF NOT EXISTS events_session ON events(session_id, ts);
                 CREATE INDEX IF NOT EXISTS events_kind ON events(kind, ts);
                 CREATE INDEX IF NOT EXISTS events_ip ON events(ip, ts);
+                CREATE INDEX IF NOT EXISTS events_source_sessions ON events(ip, session_id, ts, kind);
                 CREATE TABLE IF NOT EXISTS checkpoints (
                     path TEXT PRIMARY KEY, identity TEXT NOT NULL,
                     offset INTEGER NOT NULL, skipping INTEGER NOT NULL);

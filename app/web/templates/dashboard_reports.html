@@ -1,0 +1,7 @@
+<div class="report-panels">
+  <section class="panel"><div class="panel-heading"><div><h2>Returning sources</h2><p class="muted small">2+ recorded connections from the same IP in this range</p></div></div><div class="return-summary"><strong>{{ stats.returning_ips }}</strong><span>returning IPs · {{ stats.additional_connections }} connections after the first per IP</span></div>
+    <ol class="ranking">{% for item in stats.returning_sources %}<li><span class="rank">{{ loop.index }}</span><a class="report-source-link" href="/history?ip={{ item.label|urlencode }}">{{ ip_address(item.label,geoip.lookup(item.label)) }}</a><strong>{{ item.count }}</strong></li>{% else %}<li class="empty">No repeat connections in this range.</li>{% endfor %}</ol>
+  </section>
+  <section class="panel"><div class="panel-heading"><div><h2>Authentication outcomes</h2><p class="muted small">Results of individual sign-in attempts</p></div></div><div class="auth-report">{% for key,label in [('accepted','Accepted by honeypot'),('rejected','Rejected'),('unknown','Not recorded')] %}<div class="auth-report-row {{ key }}"><label for="auth-{{ key }}">{{ label }}</label><strong>{{ stats.authentication[key] }}</strong><meter id="auth-{{ key }}" min="0" max="{{ stats.attempts or 1 }}" value="{{ stats.authentication[key] }}">{{ stats.authentication[key] }} of {{ stats.attempts }}</meter></div>{% endfor %}<p class="muted small">Accepted attempts reflect the simulated honeypot's login policy. An IP is not a unique attacker identity.</p></div>
+  </section>
+</div>
